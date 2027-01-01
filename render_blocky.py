@@ -10,7 +10,7 @@ import bpy
 import numpy as np
 
 OUT = os.environ.get("CLIPS_DIR", os.path.abspath("clips"))
-WIDTH, HEIGHT = 480, 640
+WIDTH, HEIGHT = 720, 960
 FPS = 24
 SAMPLES = int(os.environ.get("SAMPLES", "12"))
 
@@ -44,7 +44,11 @@ def reset_scene():
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.samples = SAMPLES
-    scene.cycles.use_denoising = False
+    scene.cycles.use_denoising = True
+    try:
+        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    except Exception:
+        pass
     scene.cycles.max_bounces = 3
     scene.render.film_transparent = True
     scene.render.resolution_x = WIDTH
