@@ -1,0 +1,55 @@
+name: Render character clips
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - render_blocky.py
+      - .github/workflows/render.yml
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        outfit: [redkid, noob, grandma, cool, pink, hoodie]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 libegl1 > /dev/null
+          curl -sL https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz | tar -xJ
+          echo "$PWD/blender-4.2.3-linux-x64" >> $GITHUB_PATH
+      - name: Render
+        run: blender -b -P render_blocky.py -- ${{ matrix.outfit }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clips-${{ matrix.outfit }}
+          path: clips/
+
+  publish:
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: parts
+      - name: Pack clips
+        run: |
+          mkdir -p clips
+          for d in parts/*/; do cp -r "$d"* clips/; done
+          zip -qr clips.zip clips
+          ls -la clips.zip
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete clips-v1 --yes --cleanup-tag || true
+          gh release create clips-v1 clips.zip --title "Character clips" --notes "Rendered character animation clips."
